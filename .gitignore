@@ -166,3 +166,7 @@ test-output/
 /.gh/
 /.private-release/
 credentials.*.json
+
+# Local credentials and private verification data
+/private-reports/
+*.har

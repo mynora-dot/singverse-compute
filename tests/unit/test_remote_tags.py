@@ -148,6 +148,26 @@ class RemoteTagTest(unittest.TestCase):
             self.assertEqual(result['lyrics']['timing'],'lrc')
             self.assertEqual(base64.b64decode(result['cover']),PNG)
 
+    def test_mkv_audio_stream_titles_survive_metadata_extraction(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / 'two-tracks.mkv'
+            subprocess.run([
+                'ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=s=16x16:d=0.1',
+                '-f', 'lavfi', '-i', 'anullsrc', '-map', '0:v', '-map', '1:a', '-map', '1:a',
+                '-t', '0.1', '-metadata', 'title=测试歌曲', '-metadata:s:a:0', 'title=伴奏',
+                '-metadata:s:a:1', 'title=原唱', '-metadata:s:a:1', 'language=zho',
+                '-metadata:s:a:1', 'comment=internal note', str(target)
+            ], check=True, timeout=20, capture_output=True)
+            self.data = target.read_bytes()
+            with self.source(len(self.data), target.name) as source:
+                result = extract(source, 'ffprobe', 'ffmpeg', 1024**3)
+
+            tracks = [s for s in result['technical']['streams'] if s['codec_type'] == 'audio']
+            self.assertEqual([(s['index'], s['title']) for s in tracks], [(1, '伴奏'), (2, '原唱')])
+            self.assertEqual(tracks[1]['language'], 'zho')
+            self.assertNotIn('comment', tracks[1])
+            self.assertEqual(result['tags']['title'], '测试歌曲')
+
     def test_oversized_embedded_fields_are_unknown_not_absent(self):
         from mutagen.id3 import ID3,APIC,USLT
         with tempfile.TemporaryDirectory() as folder:

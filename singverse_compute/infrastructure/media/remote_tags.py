@@ -235,6 +235,20 @@ def http_options(executable):
         return ['-request_size',str(BLOCK),'-initial_request_size',str(BLOCK)] if '-initial_request_size' in help_text else []
     except Exception: return []
 
+
+def technical_stream(stream):
+    fields = ('index', 'codec_type', 'codec_name', 'width', 'height', 'channels',
+              'sample_rate', 'bit_rate', 'avg_frame_rate')
+    result = {key: stream[key] for key in fields if key in stream}
+    if stream.get('codec_type') == 'audio':
+        tags = {key.lower(): value for key, value in stream.get('tags', {}).items()}
+        for key, limit in (('title', 120), ('language', 32)):
+            value = tags.get(key)
+            if isinstance(value, str) and 0 < len(value.strip()) <= limit:
+                result[key] = value.strip()
+    return result
+
+
 def extract(source, ffprobe, ffmpeg, memory_limit):
     started = time.monotonic()
     result = {'extractorVersion':'remote-tags-1','tags':{},'technical':{},'lyrics':None,'cover':None,'fields':{}}
@@ -262,8 +276,7 @@ def extract(source, ffprobe, ffmpeg, memory_limit):
             fmt = data.get('format',{})
             streams = data.get('streams',[])[:64]
             result['technical'] = {'container':fmt.get('format_name'),'duration':fmt.get('duration'),'bitrate':fmt.get('bit_rate'),
-                'streams':[{k:s[k] for k in ('index','codec_type','codec_name','width','height','channels','sample_rate','bit_rate','avg_frame_rate') if k in s}
-                           for s in streams if not s.get('disposition',{}).get('attached_pic')]}
+                'streams':[technical_stream(s) for s in streams if not s.get('disposition',{}).get('attached_pic')]}
             # Only attached images or explicitly named cover attachments, never video frames.
             images = [s for s in streams if s.get('disposition',{}).get('attached_pic')]
             images += [s for s in streams if s.get('codec_type') == 'attachment' and str(s.get('tags',{}).get('filename','')).lower().split('.')[0] in ('cover','front','folder') and s.get('codec_name') in ('png','mjpeg')]

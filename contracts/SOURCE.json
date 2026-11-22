@@ -52,13 +52,15 @@
       "sha256": "a0232ef2abecd0bb6da591e05ca192530ce49139ad5cc9d2f96592180650d9ea"
     },
     "contracts/metadata/fields.md": {
-      "sha256": "79e339763da604d0f434fc9aa33ffe12114642cc1da99cff20e28d859bdde9f5"
+      "sha256": "74249e7d467d6c68163fa09da1389dddbe683a1f7b92b13892fa3ddb144520fc",
+      "revision": "de876ffff0b454504e21a7f3f45fcb4722361842"
     },
     "contracts/metadata/metadata.schema.json": {
       "sha256": "57bf9957affce3fd8416339156094b969d64a4133aed0536157603e1a32be68f"
     },
     "contracts/metadata/package-v4.md": {
-      "sha256": "31768c8df32d1d1678dced03a4259ec47871e951571a07c4448e66efbaa0fb60"
+      "sha256": "c33ca63acce11893b546031030db2405cfdfe31d258e6aa77c0a0e154439d347",
+      "revision": "de876ffff0b454504e21a7f3f45fcb4722361842"
     },
     "contracts/metadata/package-v4.schema.json": {
       "sha256": "ff3481deba183bb5cc295dccc185abc37d9b80da0de53b48b59dc5503f220095"
