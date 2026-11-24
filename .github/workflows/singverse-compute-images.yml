@@ -1,4 +1,5 @@
-name: singverse-compute-images
+name: SingVerse 计算节点发布
+run-name: 发布计算节点 ${{ github.event.release.tag_name }}
 on:
   release:
     types: [published]
@@ -9,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preflight:
+    name: 锁定发布版本并检查推送配置
     if: ${{ !github.event.release.prerelease && !github.event.release.draft }}
     runs-on: ubuntu-24.04
     outputs:
@@ -17,17 +19,19 @@ jobs:
       release_tag: ${{ steps.source.outputs.release_tag }}
       publish: ${{ steps.source.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Resolve the exact published Release
+      - name: 检出 Release 对应的源码
+        uses: actions/checkout@v4
+      - name: 核对正式 Release 并解析源码提交
         id: source
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           GH_TOKEN: ${{ github.token }}
         run: python3 infra/docker/resolve-release.py
-      - uses: actions/checkout@v4
+      - name: 检出已锁定的源码提交
+        uses: actions/checkout@v4
         with:
           ref: ${{ steps.source.outputs.revision }}
-      - name: Check all release destinations before building
+      - name: 检查 GHCR 和 Docker Hub 的发布配置
         if: steps.source.outputs.publish == 'true'
         env:
           RELEASE_TAG: ${{ steps.source.outputs.release_tag }}
@@ -38,6 +42,7 @@ jobs:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: python3 infra/docker/release.py validate
   macos:
+    name: 构建并上传 Apple 芯片版 macOS 安装包
     if: needs.preflight.outputs.publish == 'true'
     needs: preflight
     runs-on: macos-15
@@ -50,12 +55,14 @@ jobs:
       SINGVERSE_VERSION: ${{ needs.preflight.outputs.version }}
       RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - name: 检出已锁定的源码提交
+        uses: actions/checkout@v4
         with:
           ref: ${{ needs.preflight.outputs.revision }}
-      - name: Package the native Apple Silicon DMG and publish immutable assets
+      - name: 打包原生 DMG 并上传正式发布附件
         run: python3 scripts/package-macos.py --publish
   build:
+    name: 构建 ${{ matrix.variant }} 镜像（${{ matrix.arch }}）
     if: needs.preflight.outputs.publish == 'true'
     needs: preflight
     permissions:
@@ -80,27 +87,29 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - name: 检出已锁定的源码提交
+        uses: actions/checkout@v4
         with:
           ref: ${{ needs.preflight.outputs.revision }}
-      - name: Make room for accelerator runtimes and OCI exports
+      - name: 为加速运行库和 OCI 归档腾出磁盘空间
         run: bash infra/docker/prepare-runner.sh
-      - name: Use the preinstalled registry copy tool
+      - name: 准备镜像复制工具 Skopeo
         run: |
           if ! command -v skopeo >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends skopeo
           fi
-      - name: Authenticate the release and build caches
+      - name: 登录 GHCR 以访问发布归档和构建缓存
         run: |
           printf '%s' "$GHCR_TOKEN" | skopeo login ghcr.io --username "$GHCR_USERNAME" --password-stdin
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
-      - name: Restore the immutable registry archive for retries
+      - name: 从 GHCR 恢复已构建的发布镜像
         id: cached
         run: python3 infra/docker/release-artifact.py restore --name '${{ matrix.variant }}-${{ matrix.arch }}.oci.tar'
-      - uses: docker/setup-buildx-action@v3
+      - name: 配置 Docker Buildx
+        uses: docker/setup-buildx-action@v3
         if: steps.cached.outputs.found != 'true'
-      - name: Build runtime release archive
+      - name: 构建加速运行镜像并导出 OCI 归档
         if: steps.cached.outputs.found != 'true'
         env:
           VARIANT: ${{ matrix.variant }}
@@ -117,16 +126,17 @@ jobs:
             --cache-to "type=registry,ref=$cache,mode=max,ignore-error=true" \
             --progress=plain --provenance=false --tag singverse:check \
             --output type=oci,dest=/tmp/image.tar .
-      - name: Release build cache after exporting the archive
+      - name: 导出后清理本地构建缓存
         if: steps.cached.outputs.found != 'true'
         run: |
           docker buildx prune --all --force
           df -h /
-      - name: Preserve registry archive for publish retries
+      - name: 将固定摘要的镜像保存到 GHCR 以便重试
         if: steps.cached.outputs.found != 'true'
         run: python3 infra/docker/release-artifact.py save --name '${{ matrix.variant }}-${{ matrix.arch }}.oci.tar'
 
   publish:
+    name: 发布计算节点镜像
     if: needs.preflight.outputs.publish == 'true'
     needs: [preflight, build]
     runs-on: ubuntu-24.04
@@ -146,20 +156,21 @@ jobs:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - name: 检出已锁定的源码提交
+        uses: actions/checkout@v4
         with:
           ref: ${{ needs.preflight.outputs.revision }}
-      - name: Make room for accelerator release archives
+      - name: 为计算镜像归档腾出磁盘空间
         run: bash infra/docker/prepare-runner.sh
-      - name: Use the preinstalled registry copy tool
+      - name: 准备镜像复制工具 Skopeo
         run: |
           if ! command -v skopeo >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends skopeo
           fi
-      - name: Authenticate all destinations without printing credentials
+      - name: 登录 GHCR 和 Docker Hub
         run: |
           printf '%s' "$GHCR_TOKEN" | skopeo login ghcr.io --username "$GHCR_USERNAME" --password-stdin
           printf '%s' "$DOCKERHUB_TOKEN" | skopeo login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
-      - name: Publish identical immutable artifacts, then update latest
+      - name: 向两个镜像仓库发布固定版本，再更新 latest 标签
         run: python3 -u infra/docker/release.py publish --from-registry

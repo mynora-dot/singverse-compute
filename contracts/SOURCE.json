@@ -69,7 +69,7 @@
       "sha256": "69043de4096f7df473cca354364b9e6ae4451780d9ece54b15e5ffc7e6d6733d"
     },
     "contracts/openapi/README.md": {
-      "sha256": "b20f3ec22291220c3cfa9a02069b55b55ef3072becf918695218caaf13a814cb",
+      "sha256": "b97534d01484cc0021f67284f032bf9d23d1282c321dd9ecc6c4e0fa4ea73dd0",
       "revision": "1f0567652dcfb82af421357055e6b76d821b0770",
       "workingTree": true
     },
@@ -81,7 +81,7 @@
       "revision": "9e92439fb2000d3c2d026c01691716510d79d149"
     },
     "contracts/openapi/singverse.openapi.json": {
-      "sha256": "6cffbb6605ed2805055e5dae057d3c7fb2ee85d0e8a684abef31783db4aee933",
+      "sha256": "e145fbb2ad4dc107ba9e9ff4a0a773021d32e8f064c8f06a910c0f57f05784e3",
       "revision": "1f0567652dcfb82af421357055e6b76d821b0770",
       "workingTree": true
     },

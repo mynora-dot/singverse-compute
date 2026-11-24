@@ -10,9 +10,9 @@
 
 ## 双仓库发布与项目空间
 
-仅发布正式 GitHub Release 时触发 `singverse-compute-images` 工作流。普通 push/PR、保存草稿及 Pre-release 不发布，也不提供 Run workflow 入口。流程直接构建各运行库的 OCI 产物，将同一内容推送到 GHCR 和 Docker Hub；不运行单元测试、lint 或容器运行验收。
+仅发布正式 GitHub Release 时触发「SingVerse 计算节点发布」工作流。普通 push/PR、保存草稿及 Pre-release 不发布，也不提供 Run workflow 入口。流程直接构建各运行库的 OCI 产物，将同一内容推送到 GHCR 和 Docker Hub；不运行单元测试、lint 或容器运行验收。
 
-Release 标签使用 `vMAJOR.MINOR.PATCH`，例如 `v0.0.2`；Actions 自动注入版本 `0.0.2`，所有架构锁定该标签的提交。不需要手动配置版本 Variable。先把工作流推送到 GitHub，再创建指向新提交的标签和 Release。
+Release 标签使用 `vMAJOR.MINOR.PATCH`，例如 `v0.0.2`；Actions 自动注入版本 `0.0.2`，所有架构锁定该标签的提交。不需要手动配置版本 Variable。先把工作流推送到 GitHub，再为新提交创建注释标签和中文 Release 草稿。[中文标签与发布说明](https://github.com/mynora-dot/singverse-go-backend/blob/main/docs/multi-repository.md#中文标签与发布说明)
 
 | Actions Variable | 说明 |
 | --- | --- |
