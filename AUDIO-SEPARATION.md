@@ -173,17 +173,6 @@ Core ML 通过 ORT CoreML EP 接入，并覆盖固定的 batch=1。可用 CPU OR
 
 校准 manifest 是 `[ {"path":"relative/song.flac"}, … ]`；每首取三个有界片段生成 FP32 频谱 tile，至少 30 个。INT8 使用静态 QDQ、S8S8、per-channel、MinMax，仅 Conv/MatMul；FFT、归一化和重建保持 FP32。校准集与质量验证集必须独立。`conversion.json` 保存输入、校准摘要、运行库、输出摘要和 **productionApproved=false**。
 
-用独立验证集生成 FP32 与转换候选的数值、耗时和参考音质对照；此工具在 CPU 运行，FP16 压缩权重不等于 CPU FP16 执行：
-
-```sh
-.venv-audio-tools/bin/python scripts/evaluate-separation-conversion.py \
-  /absolute/path/validation-only.json \
-  --baseline .tools/uvr-mdxnet-9482/UVR_MDXNET_9482.onnx \
-  --conversion /absolute/path/new-int8 --output /absolute/path/new-comparison
-```
-
-支持 INT8 ONNX 与 FP16 权重 OpenVINO IR，校验转换产物摘要，交替执行顺序，报告逐次频谱/推理/写出耗时、相对 FP32 误差及可选独立分轨 SI-SDR；不自动授予生产资格。
-
 转换脚本还支持 `tensorrt`、`mlx`、`coreml` 的缓存／数值烟测；RKNN 用既有专用脚本。转换成功不等于速度或质量合格。当前服务只接受固定 FP32 ONNX 与通过 manifest 的 RKNN；新 IR／INT8／MLX safetensors 是实验产物，不通过改名替换生产权重。未来接入新模型需要独立配方、摘要、资格与回归测试。
 
 默认模型替换门槛：真实歌曲质量通过后，同机端到端中位耗时改善至少 20%。量化版伴奏 SI-SDR 中位下降不超过 0.5dB，盲听无新增明显伪影／残唱。这些是待验收标准，不是本轮成绩。Spleeter、Inst_HQ_3、REPET／频带中心抑制尚为候选，未发布伪装为已测的速度排名。
@@ -206,27 +195,9 @@ Core ML 通过 ORT CoreML EP 接入，并覆盖固定的 batch=1。可用 CPU OR
 
 SQLite/MySQL 新增增量迁移 `202611090002_audio_separation_profiles.sql`：任务与批次的 `recipe_json`，以及 `media_audio_selection`。不修改已部署初始基线；MyBatis XML 完成所有业务 SQL。输出校验包含摘要、大小、格式、完整时长/试听偏移，原子发布后入库；重启未完成任务按既有恢复逻辑结束，不把半成品当缓存。
 
-## 可复现 Benchmark
+## 基准与质量指标
 
-manifest 示例（歌曲自备且有使用授权；质量参考来自独立分轨）：
-
-```json
-[
-  {"path":"songs/example.flac","materialClass":"real-authorized-song","referenceBacking":"references/example.wav"}
-]
-```
-
-```sh
-.venv/bin/python scripts/benchmark-separation.py \
-  /absolute/path/dataset.json --profile AI_CLEAN --backend cpu --qualify \
-  --warmups 2 --repeats 5 --output /absolute/path/new-benchmark
-# 同一素材再分别跑 DSP_FAST、mlx/cuda/openvino/...；不要同时跑以免资源竞争。
-# --cold 每次回收模型，但不清空 OS 文件缓存；--minimum-seconds 7200 做长时间稳定性。
-```
-
-生成环境 JSON、逐次 JSONL/CSV、汇总 JSON；输入输出与模型摘要、实际后端、精度、常驻复用、各阶段计时、RTF 均记录。少于 30 个有效非预热样本时不输出 P50/P95，仍可查看样本与中位数。CLI 口径是本地读取至校验/摘要，**不包含 Java 排队、HTTP 回源和发布**。Java 任务另记录 queue、compute 各阶段、transfer、endToEnd；端到端集成测试显示提交至可查询发布的时间，其中包含轮询间隔。
-
-质量工具 `scripts/score-separation.py` 计算对齐独立参考的逐声道 SI-SDR；只修剪允许的编码末尾 padding，不搜索最佳偏移，也不把“人声+伴奏=原曲”当质量证明。听测需响度匹配，覆盖国语、粤语、英语、合唱、说唱、现场、混响及强立体声；至少 30 首真实曲目，另测 mono、dual-mono、静音、多音轨、长短曲、FLAC/MP3/AAC/Opus、损坏输入。
+质量对照使用独立分轨参考，计算逐声道 SI-SDR，听测需匹配响度。素材覆盖国语、粤语、英语、合唱、说唱、现场、混响及强立体声，以及 mono、dual-mono、静音、多音轨、不同长度与编码和损坏输入。
 
 RSS 为父监控器采样峰值，显存、统一内存、温度和插座能量需目标设备另采集，未采集为 null。功耗优先同一插座表测 J/首，不把 TDP 或模型文件大小充当实测。冷启、常驻、缓存命中分开报告。至少 100 首或两小时连续处理，并与视频播放、取消、重启、超时、OOM、缺驱动及不支持算子故障一起验收。
 

@@ -3,12 +3,11 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import platform
 import plistlib
 import subprocess
-import tempfile
 import time
+from pathlib import Path
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]

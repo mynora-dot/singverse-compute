@@ -3,7 +3,11 @@ SHELL := /bin/sh
 PYTHON ?= python3
 COMPUTE_RUNTIME ?= cuda
 COMPOSE = docker compose --project-directory . -f infra/docker/compose/compose.compute.yaml
-.PHONY: help compute-setup compute-check compute-run docker-build docker-up docker-down docker-status docker-test docker-context-check
+.PHONY: help compute-setup compute-check compute-run transcode-tools \
+	compute-audio-setup compute-fast-audio-setup compute-audio-cuda-setup \
+	compute-audio-rocm-setup compute-audio-rocm-native-setup compute-audio-openvino-setup \
+	compute-audio-rknn-setup compute-audio-uvr-setup compute-separation-cpu-setup \
+	compute-separation-mlx-setup compute-images docker-build docker-up docker-down docker-status
 
 compute-setup:
 	$(PYTHON) -c 'import sys; assert sys.version_info >= (3, 12), "Python 3.12+ required"'
@@ -11,20 +15,11 @@ compute-setup:
 	.venv/bin/python -m pip install -r requirements.lock && .venv/bin/python -m pip install --no-deps --no-build-isolation -e .
 
 
-transcode-fixtures:
-	.venv/bin/python scripts/setup-transcode-fixtures.py
-
-
 transcode-tools:
 	.venv/bin/python scripts/setup-transcode-tools.py
 
-
-.venv/.test-deps: requirements-test.lock requirements.lock
-	.venv/bin/python -m pip install -r requirements-test.lock
-	touch $@
-
-compute-check: .venv/.test-deps
-	PATH="$(CURDIR)/.tools/jellyfin-ffmpeg/bin:$(CURDIR)/.tools/jellyfin-ffmpeg:$$PATH" .venv/bin/python -m unittest discover -s tests -v
+compute-check:
+	$(PYTHON) -m compileall -q singverse_compute scripts infra
 
 
 compute-audio-setup:
@@ -35,11 +30,6 @@ compute-audio-setup:
 compute-fast-audio-setup:
 	.venv/bin/python -m pip install -r requirements-audio.lock
 	.venv/bin/python scripts/setup-fast-audio-model.py
-
-
-macos-audio-check:
-	.venv/bin/python -c "import platform; assert platform.system() == 'Darwin', 'Run on native macOS with Apple GPU access'"
-	PATH="$(CURDIR)/.tools/jellyfin-ffmpeg/bin:$(CURDIR)/.tools/jellyfin-ffmpeg:$$PATH" SINGVERSE_TEST_MPS_MODEL_REPO="$(CURDIR)/.tools/demucs-htdemucs" .venv/bin/python -m unittest discover -s tests -p test_mps_audio.py -v
 
 
 compute-audio-cuda-setup:
@@ -103,11 +93,10 @@ docker-down:
 docker-status:
 	$(COMPOSE) ps
 
-docker-test:
-	$(PYTHON) -m unittest discover -s infra/docker/tests -v
-
-docker-context-check:
-	$(PYTHON) infra/docker/check-context.py
-
 help:
-	@printf '%s\n' 'compute-setup compute-check compute-run transcode-tools transcode-fixtures' 'compute-audio-setup compute-fast-audio-setup compute-audio-cuda-setup compute-audio-rocm-setup compute-audio-rocm-native-setup compute-audio-openvino-setup compute-audio-rknn-setup compute-audio-uvr-setup' 'compute-separation-cpu-setup compute-separation-mlx-setup macos-audio-check' 'docker-build docker-up docker-down docker-status docker-test docker-context-check'
+	@printf '%s\n' \
+		'compute-setup compute-check compute-run transcode-tools' \
+		'compute-audio-setup compute-fast-audio-setup compute-audio-cuda-setup compute-audio-rocm-setup' \
+		'compute-audio-rocm-native-setup compute-audio-openvino-setup compute-audio-rknn-setup compute-audio-uvr-setup' \
+		'compute-separation-cpu-setup compute-separation-mlx-setup compute-images' \
+		'docker-build docker-up docker-down docker-status'

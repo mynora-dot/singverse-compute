@@ -2,7 +2,7 @@
 
 本仓库独立维护计算节点镜像及 Mac 原生安装包，不构建管理平台。Docker 只提供 CUDA、ROCm、OpenVINO（amd64）和 RKNN（arm64）四类加速镜像，每类内置独立 CPU 降级环境。Mac 使用 [原生安装包](../../MACOS.md)，不增加 Docker 标签。
 
-执行 make docker-context-check docker-test 验证；make docker-build COMPUTE_RUNTIME=cuda 构建；make docker-up 启动预构建镜像；make docker-down 停止并保留卷。`COMPUTE_RUNTIME` 默认 `cuda`，部署前改为主机对应的 `cuda`、`rocm`、`openvino` 或 `rknn`，并追加[硬件覆盖配置](GPU.md)。
+执行 `make docker-build COMPUTE_RUNTIME=cuda` 构建；make docker-up 启动预构建镜像；make docker-down 停止并保留卷。`COMPUTE_RUNTIME` 默认 `cuda`，部署前改为主机对应的 `cuda`、`rocm`、`openvino` 或 `rknn`，并追加[硬件覆盖配置](GPU.md)。
 
 源码构建使用 compose.compute.yaml 加 compose.compute-build.yaml；预构建镜像只用前者。Compose 项目名保持 singverse-compute-node，命名卷保留。默认只监听本机；跨主机部署显式设置受限网络地址、凭据、TLS及媒体访问。Go 发起配对和任务，计算节点不直接访问业务数据库。
 

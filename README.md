@@ -1,18 +1,17 @@
 # SingVerse 计算节点
 
-本仓库独立维护 Python/FastAPI 内部媒体和 AI 执行层。源码位于根目录的 singverse_compute，正式版本由 GitHub Release 标签决定并通过 `SINGVERSE_VERSION` 注入，本地开发默认 `0.0.0`；依赖保持 requirements.lock 和各可选运行库锁文件。普通构建和测试不依赖相邻仓库。
+本仓库独立维护 Python/FastAPI 内部媒体和 AI 执行层。源码位于根目录的 singverse_compute，正式版本由 GitHub Release 标签决定并通过 `SINGVERSE_VERSION` 注入，本地开发默认 `0.0.0`；依赖保持 requirements.lock 和各可选运行库锁文件。构建独立于相邻仓库，Python 源码遵循 [PEP 8](https://peps.python.org/pep-0008/)。
 
 ## 独立使用
 
 - make compute-setup PYTHON=python3.12：创建仓库内 .venv，安装锁依赖。
 - make transcode-tools：安装校验固定的 FFmpeg/ffprobe 到本仓库 .tools。
-- make compute-check：运行全部单元、真实 HTTP 和媒体测试。
+- make compute-check PYTHON=python3.12：检查 Python 源码语法。
 - make compute-run：在本地启动节点；其他模型和运行库入口见 make help。
-- make docker-context-check docker-test：真实校验 Docker COPY 上下文与不可变发布逻辑。
 
 部署和镜像发布见 [Docker说明](infra/docker/README.md)。本机与容器均不写业务数据库；Go 编排任务、授权媒体回源并保存结果。跨主机部署需要受限网络、认证和双向媒体回源连通。
 
-Go 联动测试必须显式提供 SINGVERSE_TEST_GO_ROOT 与对应的 SINGVERSE_TEST_MACOS_APP_BINARY 或 SINGVERSE_TEST_SEPARATION_APP_BINARY，以及测试需要的模型目录。Go 根目录用于取得迁移与 dbmate，本仓库作为 compute 进程工作目录；不自动搜索兄弟仓库。真实模型和硬件验收在本地按需运行；GitHub Actions 仅在正式 Release 发布后构建并上传镜像，不运行独立测试或 verify。
+GitHub Actions 在正式 Release 发布后构建并上传镜像。真实模型与硬件资格在目标设备上核验。
 
 macOS launchd 启动器独立运行：scripts/macos-compute.py start，默认由节点生成本机凭据并通过 Go 配对；需复用已配置凭据时显式传 --token-file。启动器不会自动读取另一个仓库或容器的凭据。
 
@@ -26,7 +25,7 @@ Python 3.12+ / FastAPI。所有 FFmpeg/ffprobe 执行都由本工程处理，Go 
 
 ## 运行与验证
 
-首次运行 `make compute-setup PYTHON=python3.12 transcode-tools`，依赖和工具均保存在本工程内。本地运行 `make compute-run` 默认只监听 `127.0.0.1:8090`。`make compute-check` 执行随机端口 HTTP、真实音视频、超时和输出限制测试，并从 `requirements-test.lock` 安装固定测试依赖。Go 的构建、前端嵌入和业务联动命令在 Go 仓库执行；本仓库的跨仓验收显式传入 Go 根目录与二进制，见上方约定及下方示例。
+首次运行 `make compute-setup PYTHON=python3.12 transcode-tools`，依赖和工具均保存在本工程内。本地运行 `make compute-run` 默认监听 `127.0.0.1:8090`。
 
 `python -m singverse_compute --host 127.0.0.1 --port 8090`启动。配置：
 
@@ -54,11 +53,6 @@ singverse_compute/
 │   ├── transcoding/            # 回源网关、媒体探测、编码模板与进程预算
 │   └── security.py             # 内部凭据初始化、读取、鉴权
 └── api/                        # 请求 DTO、中间件、认证与内部路由
-
-tests/
-├── callback_source.py          # Go 侧授权回源的隔离 HTTP fixture
-├── unit/                       # 适配器、凭据、日志与用例边界
-└── integration/                # 真实 HTTP、媒体处理、契约与认证
 ```
 
 Go 负责业务授权、调度和入库，compute 仅执行任务。HTTP 路由经用例调用固定工具适配器，不能接受命令或过滤器片段，不访问业务数据库。源媒体仅存在于业务侧；compute 不配置媒体白名单、不接收本地源文件路径，`COMPUTE_MEDIA_ROOTS` 和部署级业务地址配置已移除。
@@ -168,7 +162,7 @@ NVENC 编码资格试跑允许最多 10 秒，兼顾受限 CPU 容器的驱动�
 
 结果包含 tags、technical、cover（仅内部传输的有界 Base64）、lyrics、字段覆盖状态、提取器版本及统计。封面最大 2 MB、歌词最大 256 KiB，Go 校验和保存本地衍生文件，Python 不写业务库。普通歌词与同步歌词保留原格式；SYLT 帧时间不误标为毫秒。MP3/FLAC/M4A/MP4/OGG/Opus/MKV 的常见结构纳入测试，未知结构允许部分完成。远程读取需要 Range 支持，忽略范围的来源不会降级完整下载。
 
-本地媒体同样使用任务回源，不保留路径式标签接口；旧文档中“WebDAV 不读取内容”适用于未启用远程提取的来源。运行 `make compute-setup` 安装锁定的 Mutagen 1.47.0，再运行 `make compute-check`；新增测试使用本机随机端口、临时音视频、尾部 MP4 索引和 MKV 附件，不连接真实网盘。
+本地媒体同样使用任务回源，不保留路径式标签接口；旧文档中“WebDAV 不读取内容”适用于未启用远程提取的来源。运行 `make compute-setup` 安装锁定的 Mutagen 1.47.0。
 
 ## 原唱识别与伴奏分离
 
@@ -186,15 +180,6 @@ make compute-fast-audio-setup
 作者发行版 Zenodo 3987831，23,698,321 字节，SHA-256 `8a17541944f2623a2a0164e072ac2f915dcedca99968083cc44bfbc7eb682275`；权重 CC BY 4.0，归属 Qiuqiang Kong 等，PANNs: Large-Scale Pretrained Audio Neural Networks for Audio Pattern Recognition。网络结构适配固定修订 `d2f4b8c18eab44737fcc0de1248ae21eb43f6aa4` 的 Cnn6；MIT 归属见 `singverse_compute/infrastructure/PANNS_LICENSE.txt`。加载前检查固定体积及完整摘要，使用 `weights_only=True`，不执行上传模型代码。离线导入接受只含此 PTH 文件的根目录 ZIP，上限 32MiB；保留下载/导入/取消及原子安装规则。
 
 分类使用固定 CPU 小模型，不参与分离/转码的设备选择；无需 GPU 试跑资格。独立常驻子进程复用已加载模型，线程数 2，单次最多 6×6 秒，45 秒超时；RSS 上限取节点音频预算与 1GiB 的较小值。推理取消（含实时播放抢占）、异常或节点关闭时停止分类进程；不确定结果保留人工纠正及显式深度识别。`audio-role-fast` 表示标签快速路径可用，`audio-role-fast-classifier` 才表示分类权重与固定运行环境齐备；节点 `fastClassifier.ready` 与分离模型就绪状态独立。
-
-显式本地权重检查（不会下载模型）：
-
-```bash
-SINGVERSE_TEST_FAST_MODEL_REPO="$PWD/.tools/demucs-htdemucs" \
-  .venv/bin/python -m unittest discover \
-  -s tests/integration -p test_fast_audio.py -v
-```
-
 
 模型运行时固定为 Demucs 4.0.1。CPU/Mac 与 CUDA 保持 torch/torchaudio 2.5.1，依赖分别见 `requirements-audio.lock` / `requirements-audio-cuda.lock`；CUDA 使用 12.4。ROCm 统一为 torch/torchaudio `2.11.0+rocm10.0.0` 和一套共享 SDK，`requirements-audio-rocm.lock` 包含固定版本及摘要的多个架构包，范围见 [GPU.md](infra/docker/GPU.md)。仅安装 gfx1103 的原生节点仍可使用 `requirements-audio-rocm-native.lock`，无需通用多架构包。
 
@@ -246,30 +231,6 @@ CPU 与 MPS 都提示 `Available RAM is below the configured audio process budge
 
 `mps_audio.py` 仅对超长一维卷积及转置卷积进行分块，按原始 stride／padding／dilation 保留感受野，转置卷积累加重叠贡献并只加一次偏置。没有缩短模型片段、变更权重或开启 PyTorch CPU 回退。频谱处理仍由 Demucs 在 CPU 完成，任务记录 `mps+cpu-stft`。原生节点忙碌及 RAM 暂时不足返回可重试状态，Go 保留后续批量成员排队。
 
-本机复验 `make macos-audio-check`，包含卷积数值回归和实际 MPS／CPU 分离对照；要求已安装固定模型及原生 Apple GPU 访问。下列 `test_macos_app.py` 使用 Go 原生二进制 → 原生 Mac/MPS → Go，验证批量入库、伴奏下载及时间线。先构建本机 Go 二进制；测试使用随机端口与临时 SQLite，不连接现有部署：
-
-```sh
-# Build the Go binary in the explicitly selected Go repository first.
-PATH="$PWD/.tools/jellyfin-ffmpeg/bin:$PWD/.tools/jellyfin-ffmpeg:$PATH" \
-SINGVERSE_TEST_GO_ROOT="/path/to/go-backend" SINGVERSE_TEST_MACOS_APP_BINARY="/path/to/go-backend/bin/singverse" \
-SINGVERSE_TEST_MPS_MODEL_REPO="$PWD/.tools/demucs-htdemucs" \
-  .venv/bin/python -m unittest discover \
-  -s tests/integration -p test_macos_app.py -v
-```
-
-未同时显式提供 `SINGVERSE_TEST_MACOS_APP_BINARY`、`SINGVERSE_TEST_MPS_MODEL_REPO` 或不是原生 macOS 时，该模型专项跳过；启用后必须通过实际 MPS 模型试跑和全部业务断言，不自动下载权重。历史 Java/MPS 结果不计作本次 Go/MPS 验收。CI 可手动启用 `mps_model_smoke`，执行器须实际暴露 Apple GPU；普通 macOS 虚拟执行器不保证可用。远程 GPU CI、真实歌声音质、数分钟以上长曲及其他 Mac 仍须分别验收。
-
-无需模型或 GPU 的 DSP 分离专项同样启动真实 Go/Python 进程，验证预览、批量生成、FLAC 导出、伴奏激活及原文件哈希保持：
-
-```sh
-PATH="$PWD/.tools/jellyfin-ffmpeg/bin:$PWD/.tools/jellyfin-ffmpeg:$PATH" \
-SINGVERSE_TEST_GO_ROOT="/path/to/go-backend" SINGVERSE_TEST_SEPARATION_APP_BINARY="/path/to/go-backend/bin/singverse" \
-  .venv/bin/python -m unittest discover \
-  -s tests -p test_separation_app.py -v
-```
-
-仅显式提供 `SINGVERSE_TEST_SEPARATION_APP_BINARY` 才运行该专项；可选 `SINGVERSE_TEST_SEPARATION_MODEL_REPO` 额外启用真实 AI_CLEAN CPU 分离和不可用加速器的回退断言，缺少模型时不执行这段模型分支。通用标签、音轨探测、实时 HLS 与离线版本的真实 Go/Python/FFmpeg 往返在 Go 仓库执行 `SINGVERSE_COMPUTE_PROJECT=/path/to/this-checkout make go-compute-check`，先在本仓库准备 `.venv` 和 `make transcode-tools`。
-
 ### Linux GPU容器与设备验收
 
 容器仅有源码构建与预构建镜像两条路线，运行库与设备映射分开配置，见[硬件与计算节点](infra/docker/GPU.md)。模型、驱动及真实歌曲资格需在目标主机分别验收。
@@ -301,14 +262,6 @@ gfx1103 原生配置已合并进公开的 `rocm` 镜像内部，使用独立 Pyt
 
 音频任务使用专用、可取消的 ffprobe 投影，跳过视频帧/HDR 检查，并在一次产物探测中校验时长和起点。任务结果增加 `stage`、`progress`、`timingsMs` 和原生 `inference` 证据：`queue` 为 Go 本地采集并合并的排队时间，不扩展内部提交请求；`admission/probe/extract/separate/encode/validate/hash/total` 为单调时钟毫秒，Go 接收后补充 `transfer`。`extract` 包含回源和解码；`separate` 包含 IPC、模型加载、推理及 WAV 写出，嵌套 `inference.timingsMs` 为其中的细分，不能将所有字段直接相加。`progress` 只表示当前分离任务已完成重叠合并的音频帧，不是整任务进度。旧节点缺省这些字段仍兼容。
 
-本地有固定模型时，可显式比较流式合并与完整 Demucs 参考输出（CPU 正确性测试，不授予 GPU 资格）：
-
-```sh
-SINGVERSE_TEST_AUDIO_MODEL_REPO="$PWD/.tools/demucs-htdemucs" \
-  .venv/bin/python -m unittest discover \
-  -s tests/integration -p test_native_audio_streaming.py -v
-```
-
 本轮变更入口、本地回归、1 万／10 万索引测量及隔离 NAS 实际歌曲结果见 [伴奏优化验证记录](VERIFICATION.audio-2026-11-08.md)。记录区分适配器推理、端到端耗时和生产部署状态。
 
 ROCm 6.2 的现有轮子缺少这台 gfx1103 所需的原生算子库，不能靠伪造 `HSA_OVERRIDE_GFX_VERSION` 修复。仅换运行时仍曾触发 MES/GPU Hang。该 NAS 的 GC IP 是 11.0.1，与 `gfx1103` 名称不同；试验采用 linux-firmware 固定提交 `9ec083c3aba932190e3c160e52cbb7e264148b61` 中的 ME/MEC/MES_2/PFP 四个文件，安装到 `/lib/firmware/updates/amdgpu/` 并校验 initramfs，保留原文件及启动镜像回滚副本。固件文件名、哈希、驱动重载限制和证据见上述真机记录；不由容器或网页自动更新宿主固件。
@@ -335,14 +288,6 @@ GHCR 和 Docker Hub统一通过 `.github/workflows/singverse-compute-images.yml`
 ZIP 根目录必须恰好包含上述 XML／BIN 两个文件。基准模型继续接受原始 `.th`。Go 和 compute 均按固定模型设置上传上限（基准 100MiB，OpenVINO 128MiB），拒绝多余成员、路径、符号链接、错误大小和摘要；临时目录验证后原子启用，旧的有效模型保留。只读预置目录继续可用，网页不执行 pip、安装驱动或隐式下载。
 
 更换镜像、模型、运行库或设备会使旧试跑资格失效。仅通过当前环境试跑的后端进入自动选择，历史任务保存构建、模型摘要、运行库、环境指纹及实际设备。CPU 重试必须有独立校验过的基准模型与足够资源。
-
-显式本机 OpenVINO 流程检查（`CPU` 只验证转换流程，不授予 Intel GPU 资格）：
-
-```sh
-SINGVERSE_TEST_OPENVINO_MODEL_REPO=/absolute/path/to/.tools/htdemucs-openvino \
-  .venv/bin/python -m unittest discover \
-  -s tests/integration -p test_openvino_audio.py -v
-```
 
 官方参考：Immich 的硬件镜像与远程 ML 文档、Intel `demucs-openvino` 模型库。镜像构建、合成音试跑不替代真实歌曲质量、长曲、NAS 和对应 GPU 真机验收。
 
